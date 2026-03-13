@@ -130,9 +130,14 @@ fun ForgotPasswordScreen(
                     Button(
                         onClick = {
                             isLoading = true
-                            authViewModel.sendPasswordReset(email) { success, error ->
+                            // ✅ Fixed: Added explicit types to solve inference error
+                            authViewModel.sendPasswordReset(email) { success: Boolean, error: String? ->
                                 isLoading = false
-                                if (success) isSent = true else errorMessage = error
+                                if (success) {
+                                    isSent = true
+                                } else {
+                                    errorMessage = error
+                                }
                             }
                         },
                         modifier = Modifier

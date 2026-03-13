@@ -19,6 +19,10 @@ sealed class Screen(val route: String) {
     // 🏥 PATIENT ECOSYSTEM
     object PatientDashboard : Screen("patient_dashboard")
     object FindLabs : Screen("find_labs")
+
+    // ✅ Added to resolve the 'FindDoctors' unresolved reference in PatientMainScreen
+    object FindDoctors : Screen("find_doctors")
+
     object PatientReports : Screen("patient_reports")
     object PatientProfile : Screen("patient_profile")
 
@@ -41,8 +45,9 @@ sealed class Screen(val route: String) {
         fun createRoute(patientId: String) = "provider_prescription/$patientId"
     }
 
-    object PatientDetail : Screen("patient_detail/{patientId}") {
-        fun createRoute(patientId: String) = "patient_detail/$patientId"
+    // ✅ UPDATED: Changed from patientId to reportId to sync with NavGraph & Detail Screen logic
+    object PatientDetail : Screen("patient_detail/{reportId}") {
+        fun createRoute(reportId: String) = "patient_detail/$reportId"
     }
 
     // 🔬 LAB TECH ECOSYSTEM

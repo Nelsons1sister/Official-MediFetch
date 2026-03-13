@@ -91,11 +91,13 @@ fun LabTechDashboardScreen(
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize().background(bgColor)) {
 
-            // ✅ EMBEDDED LOGIC: Shared Header now uses dynamic Database Data
+            // ✅ EMBEDDED LOGIC: Shared Header now uses dynamic Database Data including Specialty
             if (selectedTab != 2) {
                 SharedProviderHeader(
+                    authViewModel = authViewModel,
                     name = profile?.full_name ?: "Lab Staff",
                     role = profile?.role ?: "Lab Technician",
+                    specialty = profile?.specialty ?: "", // ✅ Pass specialty here
                     id = currentUser?.uid?.take(8)?.uppercase() ?: "---",
                     isDarkMode = isDarkMode,
                     accentBlue = accentBlue
@@ -271,7 +273,6 @@ fun LabWorkspaceSection(isDarkMode: Boolean, accentBlue: Color, onResultsSent: (
 @Composable
 fun PreviewLabLight() {
     MyMedifetchProjectTheme(darkTheme = false) {
-        // Mocked ViewModel logic for preview purposes
         LabTechDashboardScreen(isDarkMode = false, onThemeToggle = {})
     }
 }

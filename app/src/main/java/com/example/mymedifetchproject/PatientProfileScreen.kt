@@ -26,7 +26,7 @@ import com.example.mymedifetchproject.ui.theme.MyMedifetchProjectTheme
 fun PatientProfileScreen(
     authViewModel: AuthViewModel = viewModel(),
     isDarkMode: Boolean,
-    onThemeToggle: () -> Unit, // Changed to () -> Unit to match MainScreen toggle logic
+    onThemeToggle: () -> Unit, // Matches MainScreen toggle logic
     onEditProfile: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -126,7 +126,8 @@ fun PatientProfileScreen(
                 LocalInfoRow(Icons.Default.Email, "Email Address", currentUser?.email ?: "Not set", primaryText, secondaryText)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 0.5.dp, color = secondaryText.copy(alpha = 0.1f))
 
-                LocalInfoRow(Icons.Default.Phone, "Phone Number", profile?.phone_number ?: "Not Set", primaryText, secondaryText)
+                // ✅ FIXED: Changed phone_number to phone to match your UserProfile data class variable
+                LocalInfoRow(Icons.Default.Phone, "Phone Number", profile?.phone ?: "Not Set", primaryText, secondaryText)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 0.5.dp, color = secondaryText.copy(alpha = 0.1f))
 
                 LocalInfoRow(Icons.Default.History, "Account Type", "Verified Patient", primaryText, secondaryText)
@@ -139,7 +140,6 @@ fun PatientProfileScreen(
         item {
             Spacer(modifier = Modifier.height(24.dp))
             SectionCard("Account Settings", cardBg, accentBlue) {
-                // ✅ This calls the Edit Profile Screen
                 TextButton(
                     onClick = onEditProfile,
                     modifier = Modifier.fillMaxWidth(),
@@ -174,7 +174,7 @@ fun PatientProfileScreen(
                     }
                     Switch(
                         checked = isDarkMode,
-                        onCheckedChange = { onThemeToggle() }, // Triggers the parent toggle
+                        onCheckedChange = { onThemeToggle() },
                         colors = SwitchDefaults.colors(checkedTrackColor = accentBlue)
                     )
                 }
@@ -241,5 +241,13 @@ fun LocalInfoRow(icon: ImageVector, label: String, value: String, textColor: Col
 fun PatientProfileLightPreview() {
     MyMedifetchProjectTheme(darkTheme = false) {
         PatientProfileScreen(isDarkMode = false, onThemeToggle = {}, onEditProfile = {}, onLogout = {})
+    }
+}
+
+@Preview(name = "Dark Mode", showBackground = true)
+@Composable
+fun PatientProfileDarkPreview() {
+    MyMedifetchProjectTheme(darkTheme = true) {
+        PatientProfileScreen(isDarkMode = true, onThemeToggle = {}, onEditProfile = {}, onLogout = {})
     }
 }

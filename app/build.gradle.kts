@@ -8,12 +8,17 @@ plugins {
 
 android {
     namespace = "com.example.mymedifetchproject"
-    compileSdk = 36 // Note: Ensure your SDK Manager has API 36 installed
+
+    // ✅ Updated to 36 to satisfy library metadata requirements
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.mymedifetchproject"
         minSdk = 29
-        targetSdk = 36
+
+        // 🛡️ Kept at 35 to ensure app behavior and stability remains the same
+        targetSdk = 35
+
         versionCode = 1
         versionName = "1.0"
 
@@ -57,7 +62,7 @@ dependencies {
     implementation(libs.androidx.ui)
     implementation("androidx.navigation:navigation-compose:2.8.5")
 
-    // Required for Icons.Filled.Visibility / VisibilityOff
+    // ✅ REQUIRED: Extended icons for MedicalServices, Science, Edit, etc.
     implementation("androidx.compose.material:material-icons-extended:1.7.0")
 
     // 🔥 FIREBASE AUTHENTICATION
@@ -65,7 +70,7 @@ dependencies {
     implementation("com.google.firebase:firebase-auth-ktx")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
 
-    // ⚡ SUPABASE (Fixed structure - no nested block)
+    // ⚡ SUPABASE (Version 3.0.3 BOM)
     implementation(platform("io.github.jan-tennert.supabase:bom:3.0.3"))
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
     implementation("io.github.jan-tennert.supabase:auth-kt")

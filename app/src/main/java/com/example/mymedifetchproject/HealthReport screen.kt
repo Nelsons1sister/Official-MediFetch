@@ -1,55 +1,56 @@
 package com.example.mymedifetchproject.patient
 
+import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.MedicalInformation
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.example.mymedifetchproject.data.AuthViewModel
+import com.example.mymedifetchproject.data.UserProfile
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportSicknessScreen(
+    authViewModel: AuthViewModel,
+    targetProvider: UserProfile? = null,
     onBack: () -> Unit,
     onSubmitted: () -> Unit,
     isDarkMode: Boolean
 ) {
     // --- 1. THEME PALETTE ---
-    // ✅ UPDATED: Matching the exact blue-teal background from Landing/Login
     val bgColor = if (isDarkMode) Color.Black else Color(0xFFF5F9FF)
     val primaryText = if (isDarkMode) Color.White else Color.Black
     val secondaryText = if (isDarkMode) Color(0xFFB0B0B0) else Color(0xFF424242)
-
-    // ✅ UPDATED: Matching the Primary Blue-Teal from the Login button
     val accentBlue = if (isDarkMode) Color(0xFF64B5F6) else Color(0xFF0D47A1)
-
     val fieldBg = if (isDarkMode) Color(0xFF1A1A1A) else Color.White
     val dialogBg = if (isDarkMode) Color(0xFF1E1E1E) else Color.White
 
     // --- 2. STATE MANAGEMENT ---
     var symptomText by remember { mutableStateOf("") }
-    var isSending by remember { mutableStateOf(false) }
+    val isSending by authViewModel.isLoading
     var showSuccessDialog by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     // --- 3. SUCCESS DIALOG LOGIC ---
     if (showSuccessDialog) {
         AlertDialog(
-            onDismissRequest = { /* Prevent dismissal by tapping outside */ },
+            onDismissRequest = { },
             containerColor = dialogBg,
             icon = {
                 Icon(
@@ -69,8 +70,9 @@ fun ReportSicknessScreen(
                 )
             },
             text = {
+                val providerName = targetProvider?.full_name ?: "your provider"
                 Text(
-                    "Your provider has received your report. Please keep an eye on your notifications for next steps.",
+                    "$providerName has received your report. Please keep an eye on your notifications for next steps.",
                     color = secondaryText,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -80,7 +82,7 @@ fun ReportSicknessScreen(
                 Button(
                     onClick = {
                         showSuccessDialog = false
-                        onSubmitted() // Navigation back to dashboard
+                        onSubmitted()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = accentBlue),
                     modifier = Modifier.fillMaxWidth(),
@@ -116,6 +118,35 @@ fun ReportSicknessScreen(
                 .padding(padding)
                 .padding(20.dp)
         ) {
+            // --- SELECTED PROVIDER BADGE ---
+            targetProvider?.let {
+                Surface(
+                    color = accentBlue.copy(alpha = 0.1f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.MedicalInformation,
+                            contentDescription = null,
+                            tint = accentBlue,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = "Consulting: ${it.full_name}",
+                            fontWeight = FontWeight.Bold,
+                            color = accentBlue,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
             Text(
                 text = "Describe how you feel",
                 fontSize = 24.sp,
@@ -123,7 +154,7 @@ fun ReportSicknessScreen(
                 color = primaryText
             )
             Text(
-                text = "Be as specific as possible about your symptoms and when they started.",
+                text = "Be as specific as possible about your symptoms.",
                 color = secondaryText,
                 fontSize = 14.sp
             )
@@ -140,7 +171,7 @@ fun ReportSicknessScreen(
                     .height(200.dp),
                 placeholder = {
                     Text(
-                        "I have been feeling cold and shivering since last night...",
+                        "Describe symptoms here...",
                         color = secondaryText.copy(alpha = 0.6f)
                     )
                 },
@@ -158,22 +189,26 @@ fun ReportSicknessScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             // --- SEND BUTTON ---
-            // ✅ UPDATED: Color set to our primary accentBlue
             Button(
                 onClick = {
-                    if (symptomText.isNotEmpty()) {
-                        isSending = true
-                        scope.launch {
-                            delay(2000) // Simulating network send
-                            isSending = false
-                            showSuccessDialog = true
+                    // ✅ FIXED: Using the ID from the UI and passing it to the ViewModel
+                    val doctorId = targetProvider?.id ?: ""
+                    if (doctorId.isNotEmpty() && symptomText.isNotBlank()) {
+                        authViewModel.submitHealthReport(doctorId, symptomText) { success ->
+                            if (success) {
+                                showSuccessDialog = true
+                            } else {
+                                Toast.makeText(context, "Database Error. Try again.", Toast.LENGTH_LONG).show()
+                            }
                         }
+                    } else if (doctorId.isEmpty()) {
+                        Toast.makeText(context, "No doctor selected.", Toast.LENGTH_SHORT).show()
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
-                enabled = symptomText.isNotEmpty() && !isSending,
+                enabled = symptomText.isNotBlank() && !isSending,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accentBlue,
@@ -206,16 +241,40 @@ fun ReportSicknessScreen(
     }
 }
 
-// --- PREVIEWS ---
+// --- 4. PREVIEWS ---
 
-@Preview(name = "Light Mode")
+@Preview(showBackground = true, name = "Light Mode")
 @Composable
-fun PreviewReportLight() {
-    ReportSicknessScreen(onBack = {}, onSubmitted = {}, isDarkMode = false)
+fun ReportSicknessPreviewLight() {
+    val dummyProvider = UserProfile(
+        id = "123",
+        full_name = "Dr. Sarah Jenkins",
+        email = "sarah@medifetch.com",
+        role = "doctor"
+    )
+    ReportSicknessScreen(
+        authViewModel = viewModel(),
+        targetProvider = dummyProvider,
+        onBack = {},
+        onSubmitted = {},
+        isDarkMode = false
+    )
 }
 
-@Preview(name = "Dark Mode")
+@Preview(showBackground = true, name = "Dark Mode")
 @Composable
-fun PreviewReportDark() {
-    ReportSicknessScreen(onBack = {}, onSubmitted = {}, isDarkMode = true)
+fun ReportSicknessPreviewDark() {
+    val dummyProvider = UserProfile(
+        id = "123",
+        full_name = "Dr. Sarah Jenkins",
+        email = "sarah@medifetch.com",
+        role = "doctor"
+    )
+    ReportSicknessScreen(
+        authViewModel = viewModel(),
+        targetProvider = dummyProvider,
+        onBack = {},
+        onSubmitted = {},
+        isDarkMode = true
+    )
 }

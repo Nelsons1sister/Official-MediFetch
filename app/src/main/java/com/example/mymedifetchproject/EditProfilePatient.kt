@@ -35,7 +35,7 @@ fun EditProfilePatientScreen(
 
     // Form States - Initialize with profile data or empty string
     var fullName by remember { mutableStateOf(profile?.full_name ?: "") }
-    var phoneNumber by remember { mutableStateOf(profile?.phone_number ?: "") }
+    var phoneNumber by remember { mutableStateOf(profile?.phone?: "") }
 
     // --- 🎨 THEME ADAPTATION ---
     val bgColor = if (isDarkMode) Color(0xFF121212) else Color(0xFFF0F4F4)
@@ -125,8 +125,8 @@ fun EditProfilePatientScreen(
             // --- SAVE BUTTON ---
             Button(
                 onClick = {
-                    // ✅ Updated to match AuthViewModel 'saveProfile' logic
-                    authViewModel.saveProfile(fullName, phoneNumber) { success ->
+                    // ✅ Updated to pass 'null' for specialty to match updated AuthViewModel
+                    authViewModel.saveProfile(fullName, phoneNumber, null) { success ->
                         if (success) {
                             onBack() // Navigate back only if save was successful
                         }

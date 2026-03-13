@@ -31,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mymedifetchproject.data.AuthViewModel
 import com.example.mymedifetchproject.ui.theme.MyMedifetchProjectTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProviderRegisterScreen(
     role: String, // "provider" or "labtech"
@@ -50,8 +51,17 @@ fun ProviderRegisterScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var phoneNumber by remember { mutableStateOf("") }
+    var specialty by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var showSuccessDialog by remember { mutableStateOf(false) }
+
+    // Dropdown UI state
+    var expanded by remember { mutableStateOf(false) }
+    val specialtyOptions = if (role == "labtech") {
+        listOf("General Diagnostics", "Hematology", "Radiology", "Pathology", "Molecular Biology", "Microbiology")
+    } else {
+        listOf("General Practice", "Pediatrics", "Cardiology", "Dentistry", "Pharmacy", "Optometry", "Nursing Home")
+    }
 
     // DYNAMIC LABELS BASED ON ROLE
     val isLabTech = role == "labtech"
@@ -62,7 +72,6 @@ fun ProviderRegisterScreen(
 
     val isLoading by authViewModel.isLoading
     val errorMessage by authViewModel.errorMessage
-    // ✅ EMBEDDED: Access the field-specific errors
     val fieldErrors by authViewModel.fieldErrors
 
     // --- SUCCESS DIALOG ---
@@ -158,7 +167,7 @@ fun ProviderRegisterScreen(
                     value = facilityName,
                     onValueChange = {
                         facilityName = it
-                        authViewModel.clearFieldError("name") // ✅ Clear specific error
+                        authViewModel.clearFieldError("name")
                     },
                     label = { Text(facilityLabel) },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
@@ -172,6 +181,52 @@ fun ProviderRegisterScreen(
                         }
                     }
                 )
+
+                // SPECIALTY SEARCHABLE DROPDOWN
+                ExposedDropdownMenuBox(
+                    expanded = expanded,
+                    onExpandedChange = { expanded = !expanded },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+                ) {
+                    OutlinedTextField(
+                        value = specialty,
+                        onValueChange = {
+                            specialty = it
+                            authViewModel.clearFieldError("specialty")
+                        },
+                        label = { Text("Area of Specialty") },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = fieldColors,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                        isError = fieldErrors.containsKey("specialty"),
+                        supportingText = {
+                            if (fieldErrors.containsKey("specialty")) {
+                                Text(fieldErrors["specialty"] ?: "", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    )
+
+                    val filteredOptions = specialtyOptions.filter { it.contains(specialty, ignoreCase = true) }
+                    if (filteredOptions.isNotEmpty()) {
+                        ExposedDropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false },
+                            modifier = Modifier.background(cardBg)
+                        ) {
+                            filteredOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        specialty = option
+                                        expanded = false
+                                    },
+                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+                                )
+                            }
+                        }
+                    }
+                }
 
                 // Work Email
                 OutlinedTextField(
@@ -239,11 +294,23 @@ fun ProviderRegisterScreen(
                 )
 
                 Button(
-                    onClick = { authViewModel.signUp(email, password, facilityName, phoneNumber, role) { showSuccessDialog = true } },
+                    // ✅ FIXED: Now passing 'specialty' as the 6th parameter to ensure it hits Supabase
+                    onClick = {
+                        authViewModel.signUp(
+                            email = email,
+                            pass = password,
+                            name = facilityName,
+                            phone = phoneNumber,
+                            role = role,
+                            specialty = specialty
+                        ) {
+                            showSuccessDialog = true
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth().height(58.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = mainBlue),
-                    enabled = !isLoading // ✅ Enabled is handled by internal validation logic now
+                    enabled = !isLoading
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
@@ -273,14 +340,14 @@ fun ProviderRegisterScreen(
     }
 }
 
-// Previews updated with role samples
-@Preview(name = "Lab Tech Register - Light", showBackground = true, showSystemUi = true)
+// --- PREVIEWS ---
+
+@Preview(name = "Light Mode - Provider", showBackground = true, showSystemUi = true)
 @Composable
-fun LabTechRegisterPreviewLight() {
+fun ProviderRegisterPreviewLight() {
     MyMedifetchProjectTheme(darkTheme = false) {
         ProviderRegisterScreen(
-            role = "labtech",
-            authViewModel = viewModel(),
+            role = "provider",
             isDarkMode = false,
             onAccountCreated = {},
             onNavigateToLogin = {},
@@ -289,13 +356,12 @@ fun LabTechRegisterPreviewLight() {
     }
 }
 
-@Preview(name = "Provider Register - Dark", showBackground = true, showSystemUi = true)
+@Preview(name = "Dark Mode - LabTech", showBackground = true, showSystemUi = true)
 @Composable
 fun ProviderRegisterPreviewDark() {
     MyMedifetchProjectTheme(darkTheme = true) {
         ProviderRegisterScreen(
-            role = "provider",
-            authViewModel = viewModel(),
+            role = "labtech",
             isDarkMode = true,
             onAccountCreated = {},
             onNavigateToLogin = {},

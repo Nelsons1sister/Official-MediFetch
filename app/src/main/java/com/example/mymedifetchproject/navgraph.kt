@@ -130,12 +130,43 @@ fun NavGraph(
             }
         }
 
-        // --- 2. PATIENT LOOP (UPDATED TO FIX ERRORS) ---
+        // --- 2. PATIENT LOOP ---
         composable(route = Screen.PatientDashboard.route) {
             PatientMainScreen(
+                authViewModel = authViewModel,
                 isDarkMode = isDarkMode,
                 onThemeToggle = { onThemeToggle(!isDarkMode) },
                 onLogout = handleLogout
+            )
+        }
+
+        // ✅ UNIFIED FIND PERSONNEL (For Doctors, Labs, and Pharmacy)
+        composable(route = Screen.FindDoctors.route) { // Maps to find_personnel
+            FindMedicalScreen(
+                authViewModel = authViewModel,
+                isDarkMode = isDarkMode,
+                onBack = { navController.popBackStack() },
+                onConsult = { providerProfile ->
+                    authViewModel.setSelectedDoctor(providerProfile)
+                    navController.navigate("report_sickness")
+                }
+            )
+        }
+
+        composable(route = "report_sickness") {
+            val selectedDoctor by authViewModel.selectedDoctor
+
+            ReportSicknessScreen(
+                authViewModel = authViewModel,
+                targetProvider = selectedDoctor,
+                isDarkMode = isDarkMode,
+                onBack = { navController.popBackStack() },
+                onSubmitted = {
+                    authViewModel.setSelectedDoctor(null)
+                    navController.navigate(Screen.PatientDashboard.route) {
+                        popUpTo(Screen.PatientDashboard.route) { inclusive = true }
+                    }
+                }
             )
         }
 
@@ -147,6 +178,17 @@ fun NavGraph(
                 onThemeToggle = onThemeToggle,
                 onNavigate = { targetRoute -> navController.navigate(targetRoute) },
                 onLogout = handleLogout
+            )
+        }
+
+        composable(route = "find_patient") {
+            GlobalFindPatientScreen(
+                authViewModel = authViewModel,
+                isDarkMode = isDarkMode,
+                onBack = { navController.popBackStack() },
+                onPatientSelected = { patientId ->
+                    navController.navigate(Screen.PatientDetail.createRoute(patientId))
+                }
             )
         }
 
@@ -171,14 +213,16 @@ fun NavGraph(
 
         composable(
             route = Screen.PatientDetail.route,
-            arguments = listOf(navArgument("patientId") { type = NavType.StringType })
+            arguments = listOf(navArgument("reportId") { type = NavType.StringType })
         ) { entry ->
-            val pId = entry.arguments?.getString("patientId") ?: "Unknown"
+            val rId = entry.arguments?.getString("reportId") ?: ""
+
             ProviderPatientDetailScreen(
-                patientId = pId,
+                reportId = rId,
+                authViewModel = authViewModel,
                 isDarkMode = isDarkMode,
                 onBack = { navController.popBackStack() },
-                onOrderLab = {
+                onComplete = {
                     navController.popBackStack(Screen.ProviderDashboard.route, inclusive = false)
                 }
             )

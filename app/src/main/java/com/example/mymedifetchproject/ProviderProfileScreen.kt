@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -23,6 +24,7 @@ import com.example.mymedifetchproject.data.AuthViewModel
 import com.example.mymedifetchproject.patient.SectionCard
 import com.example.mymedifetchproject.ui.theme.MyMedifetchProjectTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProviderProfileScreen(
     authViewModel: AuthViewModel = viewModel(),
@@ -35,18 +37,22 @@ fun ProviderProfileScreen(
     val profile by authViewModel.userProfile
     val currentUser = authViewModel.currentUser
 
+    val isPreview = LocalInspectionMode.current
+
     val bgColor = if (isDarkMode) Color.Black else Color(0xFFF5F9FF)
     val cardBg = if (isDarkMode) Color(0xFF121212) else Color.White
     val primaryText = if (isDarkMode) Color.White else Color.Black
     val secondaryText = if (isDarkMode) Color(0xFFB0B0B0) else Color.Gray
     val accentBlue = if (isDarkMode) Color(0xFF64B5F6) else Color(0xFF0D47A1)
 
-    // Ensure the profile is fetched whenever this screen is viewed
     LaunchedEffect(Unit) {
-        authViewModel.fetchUserProfile()
+        if (!isPreview) {
+            authViewModel.fetchUserProfile()
+        }
     }
 
-    // --- LOGOUT CONFIRMATION DIALOG ---
+    val isLabTech = profile?.role?.lowercase() == "labtech"
+
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
@@ -88,28 +94,28 @@ fun ProviderProfileScreen(
             .padding(horizontal = 20.dp),
         contentPadding = PaddingValues(bottom = 32.dp)
     ) {
-        // --- HEADER SECTION (Avatar & Name) ---
         item {
             Spacer(modifier = Modifier.height(40.dp))
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Dynamic Icon based on Role
-                val roleIcon = if (profile?.role == "LAB_TECHNICIAN") Icons.Default.Science else Icons.Default.MedicalServices
+                val roleIcon = if (isLabTech) Icons.Default.Science else Icons.Default.MedicalServices
+                val iconBoxColor = if (isLabTech) Color(0xFF4CAF50).copy(alpha = 0.1f) else accentBlue.copy(alpha = 0.1f)
+                val iconTint = if (isLabTech) Color(0xFF388E3C) else accentBlue
 
                 Box(
                     modifier = Modifier
                         .size(110.dp)
                         .clip(CircleShape)
-                        .background(accentBlue.copy(alpha = 0.1f)),
+                        .background(iconBoxColor),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = roleIcon,
                         contentDescription = null,
                         modifier = Modifier.size(60.dp),
-                        tint = accentBlue
+                        tint = iconTint
                     )
                 }
                 Spacer(modifier = Modifier.height(16.dp))
@@ -119,10 +125,16 @@ fun ProviderProfileScreen(
                     fontWeight = FontWeight.ExtraBold,
                     color = primaryText
                 )
-                val displayRole = profile?.role?.replace("_", " ")?.uppercase() ?: "VERIFYING..."
+
+                val displayRole = when(profile?.role?.lowercase()) {
+                    "labtech" -> "LABORATORY TECHNICIAN"
+                    "provider" -> "MEDICAL PROVIDER"
+                    else -> profile?.role?.replace("_", " ")?.uppercase() ?: "VERIFYING..."
+                }
+
                 Text(
                     text = displayRole,
-                    color = accentBlue,
+                    color = iconTint,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )
@@ -130,16 +142,23 @@ fun ProviderProfileScreen(
             Spacer(modifier = Modifier.height(30.dp))
         }
 
-        // --- DETAILS SECTION ---
         item {
             SectionCard("Personal & Facility Details", cardBg, accentBlue) {
+                LocalInfoRow(
+                    icon = Icons.Default.Work,
+                    label = "Area of Specialty",
+                    value = profile?.specialty ?: "General Practice",
+                    textColor = primaryText,
+                    labelColor = secondaryText
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 0.5.dp, color = secondaryText.copy(alpha = 0.1f))
+
                 LocalInfoRow(Icons.Default.Badge, "Role", profile?.role?.replace("_", " ") ?: "---", primaryText, secondaryText)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 0.5.dp, color = secondaryText.copy(alpha = 0.1f))
 
-                // ✅ FIXED LOGIC: Uses 'phone_number' to match AuthViewModel and Repository
-                val displayPhone = profile?.phone_number ?: currentUser?.phoneNumber ?: "Not Set"
+                // ✅ FIXED: Changed phone_number to phone to match your UserProfile data class
+                val displayPhone = profile?.phone ?: currentUser?.phoneNumber ?: "Not Set"
                 LocalInfoRow(Icons.Default.Phone, "Phone", displayPhone, primaryText, secondaryText)
-
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 0.5.dp, color = secondaryText.copy(alpha = 0.1f))
 
                 LocalInfoRow(Icons.Default.LocationOn, "Address", "Facility Branch HQ", primaryText, secondaryText)
@@ -152,7 +171,6 @@ fun ProviderProfileScreen(
             }
         }
 
-        // --- SETTINGS SECTION ---
         item {
             Spacer(modifier = Modifier.height(24.dp))
             SectionCard("Settings", cardBg, accentBlue) {
@@ -197,18 +215,21 @@ fun ProviderProfileScreen(
             }
         }
 
-        // --- LOGOUT BUTTON ---
         item {
             Spacer(modifier = Modifier.height(40.dp))
             Button(
                 onClick = { showLogoutDialog = true },
                 modifier = Modifier.fillMaxWidth().height(58.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFEBEE), contentColor = Color.Red)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isDarkMode) Color(0xFF310B0B) else Color(0xFFFFEBEE),
+                    contentColor = Color.Red
+                )
             ) {
                 Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(12.dp))
-                Text("LOGOUT FACILITY", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                val logoutText = if (isLabTech) "LOGOUT LABORATORY" else "LOGOUT FACILITY"
+                Text(logoutText, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             }
         }
     }
@@ -228,7 +249,7 @@ fun LocalInfoRow(icon: ImageVector, label: String, value: String, textColor: Col
 
 // --- DUAL MODE PREVIEWS ---
 
-@Preview(name = "Light Mode", showBackground = true)
+@Preview(name = "Light Mode", showBackground = true, showSystemUi = true)
 @Composable
 fun ProviderProfileLightPreview() {
     MyMedifetchProjectTheme(darkTheme = false) {
@@ -241,7 +262,7 @@ fun ProviderProfileLightPreview() {
     }
 }
 
-@Preview(name = "Dark Mode", showSystemUi = true)
+@Preview(name = "Dark Mode", showBackground = true, showSystemUi = true)
 @Composable
 fun ProviderProfileDarkPreview() {
     MyMedifetchProjectTheme(darkTheme = true) {

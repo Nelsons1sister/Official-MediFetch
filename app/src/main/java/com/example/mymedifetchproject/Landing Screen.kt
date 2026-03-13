@@ -40,17 +40,17 @@ fun LandingScreen(onNavigate: () -> Unit = {}) {
         OnboardingItem(
             title = "For Patients",
             description = "Report symptoms instantly and track your health recovery with precision.",
-            imageRes = R.drawable.patient // Replace with your saved image name
+            imageRes = R.drawable.patienttest // Replace with your saved image name
         ),
         OnboardingItem(
             title = "For Lab Technicians",
             description = "Seamlessly manage lab tests and deliver digital results to patients faster.",
-            imageRes = R.drawable.laptest// Replace with your saved image name
+            imageRes = R.drawable.laptecnician// Replace with your saved image name
         ),
         OnboardingItem(
             title = "For Health Providers",
             description = "Review patient histories and issue expert prescriptions in one unified platform.",
-            imageRes = R.drawable.serviceproviderpart// Replace with your saved image name
+            imageRes = R.drawable.doctor// Replace with your saved image name
         )
     )
 

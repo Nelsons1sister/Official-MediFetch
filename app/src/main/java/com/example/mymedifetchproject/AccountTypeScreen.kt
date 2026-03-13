@@ -84,7 +84,7 @@ fun ChooseAccountTypeScreen(
         // PATIENT
         AccountOptionCard(
             isDarkMode = isDarkMode,
-            icon = R.drawable.medical1,
+            icon = R.drawable.patient,
             title = "Patient",
             description = "Book appointments, report symptoms, and track records.",
             onClick = { onRoleSelected("patient") },
@@ -98,7 +98,7 @@ fun ChooseAccountTypeScreen(
         // SERVICE PROVIDER (Doctor/Clinic)
         AccountOptionCard(
             isDarkMode = isDarkMode,
-            icon = R.drawable.medical1,
+            icon = R.drawable.serviceproviderpart,
             title = "Service Provider",
             description = "Manage lab results, prescriptions, and patient care.",
             onClick = { onRoleSelected("provider") },
@@ -112,7 +112,7 @@ fun ChooseAccountTypeScreen(
         // LAB TECHNICIAN
         AccountOptionCard(
             isDarkMode = isDarkMode,
-            icon = R.drawable.medical1,
+            icon = R.drawable.laptest,
             title = "Lab Technician",
             description = "Process samples, upload results, and manage lab queue.",
             onClick = { onRoleSelected("labtech") },
@@ -161,8 +161,9 @@ fun AccountOptionCard(
                 Icon(
                     painter = painterResource(id = icon),
                     contentDescription = null,
-                    tint = if (isDarkMode) Color(0xFF64B5F6) else Color(0xFF1976D2),
-                    modifier = Modifier.size(35.dp)
+                    // ✅ Changed to Color.Unspecified so your custom icons show their actual colors
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(45.dp) // Increased size slightly for better visibility
                 )
             }
 

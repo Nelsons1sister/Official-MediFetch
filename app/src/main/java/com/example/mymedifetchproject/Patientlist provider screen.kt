@@ -1,5 +1,6 @@
 package com.example.mymedifetchproject.provider
 
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -19,50 +20,46 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
+import com.example.mymedifetchproject.data.AuthViewModel
 import com.example.mymedifetchproject.ui.theme.MyMedifetchProjectTheme
 
 data class ProviderPatient(
+    val reportId: String = "",
+    val patientId: String,
     val name: String,
-    val id: String,
+    val phone: String = "",
     val lastUpdate: String,
     val status: String,
-    val isUrgent: Boolean = false
+    val isUrgent: Boolean = false,
+    val reportContent: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProviderPatientListScreen(
+    viewModel: AuthViewModel?,
     isDarkMode: Boolean,
     onPatientClick: (String) -> Unit
 ) {
-    // --- 1. DYNAMIC PALETTE ---
     val bgColor = if (isDarkMode) Color.Black else Color(0xFFF5F9FF)
     val cardBg = if (isDarkMode) Color(0xFF121212) else Color.White
     val primaryText = if (isDarkMode) Color.White else Color.Black
     val secondaryText = if (isDarkMode) Color(0xFFB0B0B0) else Color.Gray
     val accentBlue = if (isDarkMode) Color(0xFF64B5F6) else Color(0xFF0D47A1)
 
+    val incomingReports by viewModel?.incomingReports ?: remember { mutableStateOf(emptyList()) }
+    val isSearching by viewModel?.isSearching ?: remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
-    // --- LOGIC EMBEDDED: EXPANDED PATIENT LIST ---
-    val allPatients = remember {
-        listOf(
-            ProviderPatient("David John", "MF-2026-001", "2 hours ago", "Awaiting Lab", true),
-            ProviderPatient("Sarah Adams", "MF-2026-042", "5 hours ago", "Result Uploaded", false),
-            ProviderPatient("Michael Obi", "MF-2026-089", "Yesterday", "Completed", false),
-            ProviderPatient("Blessing Okoro", "MF-2026-112", "3 days ago", "Awaiting Lab", true),
-            ProviderPatient("Emmanuel Tunde", "MF-2026-205", "Just Now", "In Progress", false),
-            ProviderPatient("Kriti Sanjeev", "MF-2026-310", "1 hour ago", "Urgent Review", true),
-            ProviderPatient("Samuel Okon", "MF-2026-415", "4 hours ago", "Awaiting Lab", false),
-            ProviderPatient("Grace Peters", "MF-2026-520", "2 days ago", "Completed", false),
-            ProviderPatient("Isabella Duke", "MF-2026-625", "3 hours ago", "Result Uploaded", false),
-            ProviderPatient("Victor Amechi", "MF-2026-730", "Just Now", "In Progress", true)
-        )
+    LaunchedEffect(Unit) {
+        if (viewModel != null) {
+            Log.d("MediFetch_DIAG", "UI: Screen opened, calling fetchProviderInbox()")
+            viewModel.fetchProviderInbox()
+        }
     }
 
-    // --- LOGIC EMBEDDED: REAL-TIME SEARCH FILTER ---
-    val filteredPatients = allPatients.filter {
-        it.name.contains(searchQuery, ignoreCase = true) || it.id.contains(searchQuery, ignoreCase = true)
+    val filteredPatients = incomingReports.filter {
+        it.name.contains(searchQuery, ignoreCase = true) || it.patientId.contains(searchQuery, ignoreCase = true)
     }
 
     Column(
@@ -74,9 +71,12 @@ fun ProviderPatientListScreen(
         Text("Facility Patients", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = primaryText)
         Text("Manage active cases and reviews", color = secondaryText, fontSize = 14.sp)
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // Search and Filter Bar
+        ProviderActivityBar(reports = incomingReports, isDarkMode = isDarkMode)
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = searchQuery,
@@ -97,46 +97,98 @@ fun ProviderPatientListScreen(
             )
             Spacer(modifier = Modifier.width(12.dp))
             IconButton(
-                onClick = { /* Open Filter */ },
+                onClick = {
+                    viewModel?.fetchProviderInbox()
+                },
                 modifier = Modifier
                     .size(52.dp)
                     .background(cardBg, RoundedCornerShape(12.dp))
             ) {
-                Icon(Icons.Default.FilterList, contentDescription = "Filter", tint = accentBlue)
+                Icon(Icons.Default.FilterList, contentDescription = "Refresh", tint = accentBlue)
             }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Patient List
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(filteredPatients) { patient ->
-                PatientListItem(
-                    patient = patient,
-                    isDarkMode = isDarkMode,
-                    cardBg = cardBg,
-                    primaryText = primaryText,
-                    secondaryText = secondaryText,
-                    accentBlue = accentBlue,
-                    onClick = onPatientClick
-                )
+        if (isSearching) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = accentBlue)
             }
-
-            // Logic for Empty Search Results
-            if (filteredPatients.isEmpty()) {
-                item {
-                    Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("No patients found", color = secondaryText, fontWeight = FontWeight.Bold)
-                            Text("Try a different name or ID", color = secondaryText, fontSize = 12.sp)
-                        }
+        } else {
+            if (incomingReports.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "No reports found.",
+                        color = secondaryText,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(filteredPatients) { patient ->
+                        PatientListItem(
+                            patient = patient,
+                            isDarkMode = isDarkMode,
+                            cardBg = cardBg,
+                            primaryText = primaryText,
+                            secondaryText = secondaryText,
+                            accentBlue = accentBlue,
+                            onClick = onPatientClick
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun ProviderActivityBar(reports: List<ProviderPatient>, isDarkMode: Boolean) {
+    val pendingCount = reports.count { it.status.lowercase() == "pending" }
+    val labCount = reports.count { it.status.lowercase() == "lab_ordered" }
+    val completedCount = reports.count { it.status.lowercase() == "completed" }
+
+    val containerBg = if (isDarkMode) Color(0xFF1E1E1E) else Color.White
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .background(containerBg, RoundedCornerShape(16.dp))
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ActivityItem(count = pendingCount, label = "New", color = Color(0xFFFF9800))
+        Box(modifier = Modifier.width(1.dp).height(30.dp).background(Color.LightGray.copy(alpha = 0.3f)))
+        ActivityItem(count = labCount, label = "Labs", color = Color(0xFF008080))
+        Box(modifier = Modifier.width(1.dp).height(30.dp).background(Color.LightGray.copy(alpha = 0.3f)))
+        ActivityItem(count = completedCount, label = "Done", color = Color(0xFF4CAF50))
+    }
+}
+
+@Composable
+fun ActivityItem(count: Int, label: String, color: Color) {
+    // ✅ FIX: Changed to Alignment.CenterHorizontally specifically
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = count.toString(),
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = color
+        )
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color.Gray
+        )
     }
 }
 
@@ -151,8 +203,22 @@ fun PatientListItem(
     accentBlue: Color,
     onClick: (String) -> Unit
 ) {
+    val statusColor = when (patient.status.lowercase()) {
+        "pending" -> Color(0xFFFF9800)
+        "completed" -> Color(0xFF4CAF50)
+        "lab_ordered" -> Color(0xFF008080)
+        else -> Color.Gray
+    }
+
+    val statusText = when (patient.status.lowercase()) {
+        "pending" -> "New Case"
+        "completed" -> "Advice Sent"
+        "lab_ordered" -> "Lab Requested"
+        else -> patient.status
+    }
+
     Card(
-        onClick = { onClick(patient.id) },
+        onClick = { onClick(patient.reportId) },
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = cardBg),
@@ -163,26 +229,23 @@ fun PatientListItem(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Patient Initials Avatar
             Box(
                 modifier = Modifier
                     .size(45.dp)
                     .background(accentBlue.copy(alpha = 0.15f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                val initials = patient.name.split(" ").map { it.take(1) }.joinToString("")
-                Text(
-                    text = initials,
-                    color = accentBlue,
-                    fontWeight = FontWeight.Bold
-                )
+                val initials = if (patient.name.isNotEmpty()) {
+                    patient.name.split(" ").filter { it.isNotBlank() }.map { it.take(1) }.joinToString("")
+                } else "PP"
+                Text(text = initials, color = accentBlue, fontWeight = FontWeight.Bold)
             }
 
             Spacer(modifier = Modifier.width(16.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(patient.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = primaryText)
-                Text(patient.id, color = secondaryText, fontSize = 12.sp)
+                Text("Phone: ${patient.phone}", color = secondaryText, fontSize = 12.sp)
             }
 
             Column(horizontalAlignment = Alignment.End) {
@@ -190,8 +253,8 @@ fun PatientListItem(
                     Text("URGENT", color = Color(0xFFFF5252), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 Text(
-                    text = patient.status,
-                    color = accentBlue,
+                    text = statusText.uppercase(),
+                    color = if (patient.isUrgent) Color(0xFFFF5252) else statusColor,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -201,19 +264,10 @@ fun PatientListItem(
     }
 }
 
-// --- DUAL PREVIEWS ---
-@Preview(name = "Light Mode", showBackground = true)
+@Preview(showBackground = true)
 @Composable
 fun ProviderPatientListLightPreview() {
     MyMedifetchProjectTheme(darkTheme = false) {
-        ProviderPatientListScreen(isDarkMode = false, onPatientClick = {})
-    }
-}
-
-@Preview(name = "Dark Mode", showBackground = true)
-@Composable
-fun ProviderPatientListDarkPreview() {
-    MyMedifetchProjectTheme(darkTheme = true) {
-        ProviderPatientListScreen(isDarkMode = true, onPatientClick = {})
+        ProviderPatientListScreen(viewModel = null, isDarkMode = false, onPatientClick = {})
     }
 }

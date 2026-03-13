@@ -10,22 +10,26 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.mymedifetchproject.data.AuthViewModel
+import com.example.mymedifetchproject.data.UserProfile
 import com.example.mymedifetchproject.shared.EditProfileScreen
 import com.example.mymedifetchproject.shared.Screen
 
 @Composable
 fun PatientMainScreen(
+    authViewModel: AuthViewModel,
     isDarkMode: Boolean,
     onLogout: () -> Unit,
-    onThemeToggle: () -> Unit // Added to match your error logs
+    onThemeToggle: () -> Unit
 ) {
     // --- 1. NAVIGATION STATE ---
     var currentRoute by remember { mutableStateOf(Screen.PatientDashboard.route) }
 
     // --- 2. SHARED DATA STATE ---
-    var selectedLabName by remember { mutableStateOf("") }
-    var selectedLabAddress by remember { mutableStateOf("") }
     var selectedReportId by remember { mutableStateOf("") }
+
+    // Track which provider (Doctor/Lab/Pharmacist) was clicked for the sickness report
+    var selectedProvider by remember { mutableStateOf<UserProfile?>(null) }
 
     // --- 3. UI LOGIC: HIDE BOTTOM BAR ON SUB-SCREENS ---
     val showBottomBar = currentRoute in listOf(
@@ -49,40 +53,39 @@ fun PatientMainScreen(
 
                 Screen.PatientDashboard.route -> {
                     DashboardPatientScreen(
+                        authViewModel = authViewModel,
                         isDarkMode = isDarkMode,
                         onNavigate = { route -> currentRoute = route }
                     )
                 }
 
-                Screen.ReportSickness.route -> {
-                    ReportSicknessScreen(
+                // --- UNIFIED MEDICAL PERSONNEL NAVIGATION ---
+                Screen.FindDoctors.route -> {
+                    FindMedicalScreen(
+                        authViewModel = authViewModel,
                         isDarkMode = isDarkMode,
                         onBack = { currentRoute = Screen.PatientDashboard.route },
-                        onSubmitted = { currentRoute = Screen.PatientDashboard.route }
-                    )
-                }
-
-                Screen.FindLabs.route -> {
-                    PatientFindLabScreen(
-                        isDarkMode = isDarkMode,
-                        onBack = { currentRoute = Screen.PatientDashboard.route },
-                        onNavigateToCheckIn = { name, address ->
-                            selectedLabName = name
-                            selectedLabAddress = address
-                            currentRoute = "lab_checkin_detail"
+                        onConsult = { provider ->
+                            // Store the provider picked (Doctor, Lab Tech, or Pharmacist)
+                            selectedProvider = provider
+                            currentRoute = Screen.ReportSickness.route
                         }
                     )
                 }
 
-                "lab_checkin_detail" -> {
-                    LabCheckInScreen(
-                        labName = selectedLabName,
-                        labAddress = selectedLabAddress,
-                        requestedTests = "Malaria (RDT), Typhoid (Widal)",
+                Screen.ReportSickness.route -> {
+                    ReportSicknessScreen(
+                        authViewModel = authViewModel,
+                        targetProvider = selectedProvider,
                         isDarkMode = isDarkMode,
-                        onConfirm = { currentRoute = Screen.PatientDashboard.route },
-                        onCancel = { currentRoute = Screen.FindLabs.route }
+                        onBack = { currentRoute = Screen.FindDoctors.route },
+                        onSubmitted = { currentRoute = Screen.PatientDashboard.route }
                     )
+                }
+
+                // ✅ REDIRECTED: "Recent Lab Records" now goes to the unified reports list
+                Screen.FindLabs.route -> {
+                    currentRoute = Screen.PatientReports.route
                 }
 
                 Screen.PatientReports.route -> {
@@ -105,7 +108,6 @@ fun PatientMainScreen(
                 }
 
                 Screen.PatientProfile.route -> {
-                    // Update your PatientProfileScreen to accept these 4 params
                     PatientProfileScreen(
                         isDarkMode = isDarkMode,
                         onEditProfile = { currentRoute = Screen.EditProfile.route },
@@ -115,8 +117,6 @@ fun PatientMainScreen(
                 }
 
                 Screen.EditProfile.route -> {
-                    // Make sure EditProfileScreen does NOT have an 'onSave' param
-                    // if it just uses 'onBack' to return.
                     EditProfileScreen(
                         isDarkMode = isDarkMode,
                         onBack = { currentRoute = Screen.PatientProfile.route }

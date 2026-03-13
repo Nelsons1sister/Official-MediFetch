@@ -1,5 +1,6 @@
 package com.example.mymedifetchproject.provider
 
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -15,50 +16,80 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.mymedifetchproject.data.AuthViewModel
+import com.example.mymedifetchproject.data.HealthReport
+import com.example.mymedifetchproject.data.UserProfile
 import com.example.mymedifetchproject.ui.theme.MyMedifetchProjectTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProviderPatientDetailScreen(
-    patientId: String = "MF-2026-001",
+    reportId: String,               // This is the ID passed from NavGraph
+    authViewModel: AuthViewModel? = null,
     isDarkMode: Boolean,
     onBack: () -> Unit,
-    onOrderLab: () -> Unit
+    onComplete: () -> Unit
 ) {
+    // --- 0. STATE MANAGEMENT ---
     var showSuccessDialog by remember { mutableStateOf(false) }
+    var successMessage by remember { mutableStateOf("") }
+    var patientProfile by remember { mutableStateOf<UserProfile?>(null) }
+    var latestReport by remember { mutableStateOf<HealthReport?>(null) }
 
-    // --- 1. DYNAMIC PALETTE (SYCHRONIZED WITH DASHBOARD) ---
-    val bgColor = if (isDarkMode) Color.Black else Color(0xFFF5F9FF) // Match Dashboard Blue-White
+    var isLoading by remember { mutableStateOf(authViewModel != null) }
+    var doctorNotes by remember { mutableStateOf("") }
+
+    // ✅ FIXED LOGIC: Multi-step fetch to avoid "dormant" UI
+    LaunchedEffect(reportId) {
+        if (authViewModel != null) {
+            isLoading = true
+            try {
+                Log.d("MediFetch_DIAG", "Detail Screen: Fetching for Report ID: $reportId")
+
+                // 1. Fetch the specific health report first using the new repository function
+                val report = authViewModel.repository.getReportById(reportId)
+
+                if (report != null) {
+                    latestReport = report
+                    // 2. Use the patient_id found INSIDE the report to fetch the profile
+                    patientProfile = authViewModel.repository.getProfile(report.patient_id)
+                    Log.d("MediFetch_DIAG", "Detail Screen: Successfully linked to ${patientProfile?.full_name}")
+                } else {
+                    Log.w("MediFetch_DIAG", "Detail Screen: Report not found for ID: $reportId")
+                }
+
+            } catch (e: Exception) {
+                Log.e("MediFetch_DIAG", "Detail Screen Error: ${e.localizedMessage}")
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    val bgColor = if (isDarkMode) Color.Black else Color(0xFFF5F9FF)
     val cardBg = if (isDarkMode) Color(0xFF121212) else Color.White
     val primaryText = if (isDarkMode) Color.White else Color.Black
     val secondaryText = if (isDarkMode) Color(0xFFB0B0B0) else Color.Gray
-    val accentBlue = if (isDarkMode) Color(0xFF64B5F6) else Color(0xFF0D47A1) // Match Dashboard Blue
+    val accentBlue = if (isDarkMode) Color(0xFF64B5F6) else Color(0xFF0D47A1)
 
     // --- 2. SUCCESS DIALOG ---
     if (showSuccessDialog) {
         AlertDialog(
             onDismissRequest = { showSuccessDialog = false },
-            icon = {
-                Icon(
-                    Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = accentBlue,
-                    modifier = Modifier.size(40.dp)
-                )
-            },
-            title = { Text("Request Processed", fontWeight = FontWeight.Bold) },
-            text = {
-                Text("The lab test request for #$patientId has been logged. The patient can now select a lab from their dashboard.")
-            },
+            icon = { Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF4CAF50), modifier = Modifier.size(40.dp)) },
+            title = { Text("Update Successful", fontWeight = FontWeight.Bold) },
+            text = { Text(successMessage) },
             confirmButton = {
                 TextButton(onClick = {
                     showSuccessDialog = false
-                    onOrderLab()
+                    onComplete() // Navigates back via NavGraph logic
                 }) {
-                    Text("OK", color = accentBlue, fontWeight = FontWeight.Bold)
+                    Text("DONE", color = accentBlue, fontWeight = FontWeight.Bold)
                 }
             },
             shape = RoundedCornerShape(16.dp),
@@ -71,142 +102,178 @@ fun ProviderPatientDetailScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("Medical Case Review", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+                title = { Text("Case Review", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
+                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = bgColor,
-                    titleContentColor = primaryText,
-                    navigationIconContentColor = primaryText
+                    containerColor = bgColor, titleContentColor = primaryText
                 )
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(bgColor)
-                .padding(padding)
-                .padding(horizontal = 20.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // --- 3. PATIENT IDENTITY CARD ---
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = cardBg),
-                shape = RoundedCornerShape(20.dp),
-                elevation = CardDefaults.cardElevation(if (isDarkMode) 0.dp else 2.dp),
-                border = if (isDarkMode) BorderStroke(1.dp, Color(0xFF222222)) else null
+        if (isLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = accentBlue)
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(bgColor)
+                    .padding(padding)
+                    .padding(horizontal = 20.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = CircleShape,
-                            color = accentBlue.copy(alpha = 0.15f),
-                            modifier = Modifier.size(50.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Person,
-                                contentDescription = null,
-                                tint = accentBlue,
-                                modifier = Modifier.padding(10.dp)
-                            )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // --- 3. PATIENT IDENTITY CARD ---
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    Row(modifier = Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = CircleShape, color = accentBlue.copy(0.1f), modifier = Modifier.size(50.dp)) {
+                            Icon(Icons.Default.Person, null, tint = accentBlue, modifier = Modifier.padding(10.dp))
                         }
                         Spacer(modifier = Modifier.width(15.dp))
                         Column {
-                            Text("David John", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = primaryText)
-                            Text("ID: $patientId", color = secondaryText, fontSize = 14.sp)
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                        Surface(
-                            color = if (isDarkMode) Color(0xFF3E2723) else Color(0xFFFFF3E0),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
+                            // Displays actual name from fetched profile
                             Text(
-                                "URGENT",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                color = if (isDarkMode) Color(0xFFFFAB91) else Color(0xFFE65100),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
+                                text = patientProfile?.full_name ?: "Unknown Patient",
+                                fontWeight = FontWeight.Bold,
+                                color = primaryText
+                            )
+                            // Displays actual phone from fetched profile
+                            Text(
+                                text = "Phone: ${patientProfile?.phone ?: "Not available"}",
+                                color = secondaryText,
+                                fontSize = 12.sp
                             )
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(25.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-            // --- 4. SYMPTOMS SECTION ---
-            Text("Patient's Statement", fontWeight = FontWeight.Bold, color = accentBlue)
-            Spacer(modifier = Modifier.height(10.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = cardBg,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, if (isDarkMode) Color(0xFF222222) else Color(0xFFE0E0E0))
-            ) {
-                Text(
-                    text = "High fever starting at midnight. Terrible body aches and sensitivity to light. I feel extremely dehydrated despite drinking water.",
-                    modifier = Modifier.padding(16.dp),
-                    color = primaryText,
-                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp)
+                Text("Health Statement (Sent by Patient)", fontWeight = FontWeight.Bold, color = accentBlue, fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = cardBg,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, if (isDarkMode) Color.DarkGray else Color.LightGray)
+                ) {
+                    // Displays actual symptoms from fetched report
+                    Box(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = latestReport?.symptoms ?: "No symptom description provided.",
+                            color = primaryText,
+                            lineHeight = 22.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(25.dp))
+
+                Text("Your Clinical Assessment", fontWeight = FontWeight.Bold, color = secondaryText, fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = doctorNotes,
+                    onValueChange = { doctorNotes = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Type advice, prescription, or lab instructions...", fontSize = 14.sp) },
+                    shape = RoundedCornerShape(12.dp),
+                    minLines = 3,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = primaryText,
+                        unfocusedTextColor = primaryText,
+                        focusedBorderColor = accentBlue
+                    )
                 )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = {
+                            if (reportId.isNotEmpty() && authViewModel != null) {
+                                authViewModel.submitDoctorAssessment(
+                                    reportId = reportId,
+                                    notes = doctorNotes,
+                                    isLabOrder = false
+                                ) { success ->
+                                    if (success) {
+                                        successMessage = "Advice sent. This case is now marked as Completed."
+                                        showSuccessDialog = true
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("GIVE ADVICE", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    Button(
+                        onClick = {
+                            if (reportId.isNotEmpty() && authViewModel != null) {
+                                authViewModel.submitDoctorAssessment(
+                                    reportId = reportId,
+                                    notes = doctorNotes,
+                                    isLabOrder = true
+                                ) { success ->
+                                    if (success) {
+                                        successMessage = "Lab test ordered. The patient will be notified to find a laboratory."
+                                        showSuccessDialog = true
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = accentBlue),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("ORDER LAB", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(30.dp))
             }
-
-            Spacer(modifier = Modifier.height(30.dp))
-
-            // --- 5. ACTION BUTTONS ---
-            Text("Provider Actions", fontWeight = FontWeight.Bold, color = secondaryText)
-            Spacer(modifier = Modifier.height(15.dp))
-
-            // Changed Button from Green/Teal to Dashboard Blue
-            Button(
-                onClick = { showSuccessDialog = true },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accentBlue)
-            ) {
-                Icon(Icons.Default.Science, contentDescription = null, tint = Color.White)
-                Spacer(modifier = Modifier.width(10.dp))
-                Text("Request Lab Test", fontWeight = FontWeight.Bold, color = Color.White)
-            }
-
-            Spacer(modifier = Modifier.height(40.dp))
-
-            // --- 6. FOOTER INFO ---
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.HelpOutline, contentDescription = null, tint = secondaryText, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    "Requesting a lab test moves this case to 'Pending Lab' status.",
-                    fontSize = 12.sp,
-                    color = secondaryText
-                )
-            }
-            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
 
-// --- DUAL PREVIEWS ---
+// --- DUAL MODE PREVIEWS ---
 
 @Preview(name = "Light Mode", showBackground = true)
 @Composable
-fun ProviderDetailLightPreview() {
+fun ProviderPatientDetailLightPreview() {
     MyMedifetchProjectTheme(darkTheme = false) {
-        ProviderPatientDetailScreen(isDarkMode = false, onBack = {}, onOrderLab = {})
+        ProviderPatientDetailScreen(
+            reportId = "123",
+            authViewModel = null,
+            isDarkMode = false,
+            onBack = {},
+            onComplete = {}
+        )
     }
 }
 
 @Preview(name = "Dark Mode", showBackground = true)
 @Composable
-fun ProviderDetailDarkPreview() {
+fun ProviderPatientDetailDarkPreview() {
     MyMedifetchProjectTheme(darkTheme = true) {
-        ProviderPatientDetailScreen(isDarkMode = true, onBack = {}, onOrderLab = {})
+        ProviderPatientDetailScreen(
+            reportId = "123",
+            authViewModel = null,
+            isDarkMode = true,
+            onBack = {},
+            onComplete = {}
+        )
     }
 }

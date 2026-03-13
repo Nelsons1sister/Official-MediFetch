@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,22 +33,24 @@ fun EditProfileScreen(
     onBack: () -> Unit
 ) {
     val profile by authViewModel.userProfile
+    val userRole = profile?.role?.lowercase() ?: "patient" // Default to patient safety
 
-    // ✅ State management: Updates when profile data arrives
+    // Form States
     var fullName by remember(profile) { mutableStateOf(profile?.full_name ?: "") }
-    var phoneNumber by remember(profile) { mutableStateOf(profile?.phone_number ?: "") }
+    var phoneNumber by remember(profile) { mutableStateOf(profile?.phone ?: "") }
+    var specialty by remember(profile) { mutableStateOf(profile?.specialty ?: "") }
     var isSaving by remember { mutableStateOf(false) }
 
-    // ✅ NEW LOGIC: Check if the user has actually modified the text
-    val hasChanged = fullName != (profile?.full_name ?: "") || phoneNumber != (profile?.phone_number ?: "")
+    // Change Detection
+    val hasChanged = fullName != (profile?.full_name ?: "") ||
+            phoneNumber != (profile?.phone ?: "") ||
+            (userRole != "patient" && specialty != (profile?.specialty ?: ""))
 
-    // --- EMBEDDED DASHBOARD THEME PALETTE ---
+    // Theme Palette
     val bgColor = if (isDarkMode) Color.Black else Color(0xFFF5F9FF)
     val primaryText = if (isDarkMode) Color.White else Color.Black
     val secondaryText = if (isDarkMode) Color(0xFFB0B0B0) else Color.Gray
     val accentBlue = if (isDarkMode) Color(0xFF64B5F6) else Color(0xFF0D47A1)
-
-    // Logic for button color: Gray if no changes, Blue if changes made
     val buttonBgColor = if (hasChanged) accentBlue else secondaryText.copy(alpha = 0.4f)
 
     Scaffold(
@@ -56,24 +59,17 @@ fun EditProfileScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (profile?.user_type == "provider") "Edit Facility Profile" else "Edit Profile",
+                        text = if (userRole == "provider") "Edit Facility Profile" else "Edit Profile",
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = accentBlue
-                        )
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = accentBlue)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = bgColor,
-                    titleContentColor = primaryText
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = bgColor, titleContentColor = primaryText)
             )
         }
     ) { padding ->
@@ -86,10 +82,13 @@ fun EditProfileScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Instruction Text
             Text(
-                text = if (profile?.user_type == "provider")
-                    "Update your facility details so patients can reach you easily."
-                else "Update your personal information to keep your records accurate.",
+                text = when (userRole) {
+                    "provider" -> "Update your facility details and specialty so patients can find you."
+                    "labtech" -> "Update your personal info and lab specialty to keep records current."
+                    else -> "Keep your contact information updated so health providers can reach you."
+                },
                 color = secondaryText,
                 fontSize = 14.sp,
                 modifier = Modifier.fillMaxWidth()
@@ -101,11 +100,11 @@ fun EditProfileScreen(
             OutlinedTextField(
                 value = fullName,
                 onValueChange = { fullName = it },
-                label = { Text(if (profile?.user_type == "provider") "Facility / Clinic Name" else "Full Name") },
+                label = { Text(if (userRole == "provider") "Facility / Clinic Name" else "Full Name") },
                 modifier = Modifier.fillMaxWidth(),
                 leadingIcon = {
                     Icon(
-                        imageVector = if (profile?.user_type == "provider") Icons.Default.Business else Icons.Default.Badge,
+                        imageVector = if (userRole == "provider") Icons.Default.Business else Icons.Default.Badge,
                         contentDescription = null,
                         tint = accentBlue
                     )
@@ -114,7 +113,6 @@ fun EditProfileScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = accentBlue,
                     unfocusedBorderColor = secondaryText.copy(alpha = 0.5f),
-                    focusedLabelColor = accentBlue,
                     focusedTextColor = primaryText,
                     unfocusedTextColor = primaryText,
                 )
@@ -122,20 +120,39 @@ fun EditProfileScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            // --- SPECIALTY FIELD (HIDDEN FOR PATIENTS) ---
+            if (userRole != "patient") {
+                OutlinedTextField(
+                    value = specialty,
+                    onValueChange = { specialty = it },
+                    label = {
+                        Text(if (userRole == "labtech") "Laboratory Specialty" else "Clinical Specialty")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = { Icon(Icons.Default.Work, contentDescription = null, tint = accentBlue) },
+                    placeholder = { Text("e.g. Cardiology, Hematology, etc.") },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = accentBlue,
+                        unfocusedBorderColor = secondaryText.copy(alpha = 0.5f),
+                        focusedTextColor = primaryText,
+                        unfocusedTextColor = primaryText,
+                    )
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+            }
+
             // --- PHONE NUMBER FIELD ---
             OutlinedTextField(
                 value = phoneNumber,
                 onValueChange = { phoneNumber = it },
                 label = { Text("Contact Phone Number") },
                 modifier = Modifier.fillMaxWidth(),
-                leadingIcon = {
-                    Icon(Icons.Default.Phone, contentDescription = null, tint = accentBlue)
-                },
+                leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = accentBlue) },
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = accentBlue,
                     unfocusedBorderColor = secondaryText.copy(alpha = 0.5f),
-                    focusedLabelColor = accentBlue,
                     focusedTextColor = primaryText,
                     unfocusedTextColor = primaryText,
                 )
@@ -147,32 +164,22 @@ fun EditProfileScreen(
             Button(
                 onClick = {
                     isSaving = true
-                    authViewModel.saveProfile(fullName, phoneNumber) { success ->
+                    // Pass specialty (it will be empty string for patients, which is fine)
+                    authViewModel.saveProfile(fullName, phoneNumber, specialty) { success ->
                         isSaving = false
-                        if (success) {
-                            // After saving, we return to the profile screen
-                            onBack()
-                        }
+                        if (success) onBack()
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
                 shape = RoundedCornerShape(16.dp),
-                // ✅ BUTTON COLOR LOGIC: Gray until modified, then Blue
                 colors = ButtonDefaults.buttonColors(
                     containerColor = buttonBgColor,
                     disabledContainerColor = secondaryText.copy(alpha = 0.2f)
                 ),
-                // ✅ BUTTON ENABLED LOGIC: Only enabled if changes exist and name isn't blank
                 enabled = !isSaving && hasChanged && fullName.isNotBlank()
             ) {
                 if (isSaving) {
-                    CircularProgressIndicator(
-                        color = Color.White,
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.dp
-                    )
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 } else {
                     Icon(Icons.Default.Save, contentDescription = null, tint = Color.White)
                     Spacer(Modifier.width(12.dp))
@@ -185,5 +192,23 @@ fun EditProfileScreen(
                 }
             }
         }
+    }
+}
+
+// --- DUAL MODE PREVIEWS ---
+
+@Preview(showBackground = true)
+@Composable
+fun EditProfileLightPreview() {
+    MyMedifetchProjectTheme(darkTheme = false) {
+        EditProfileScreen(isDarkMode = false, onBack = {})
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun EditProfileDarkPreview() {
+    MyMedifetchProjectTheme(darkTheme = true) {
+        EditProfileScreen(isDarkMode = true, onBack = {})
     }
 }
